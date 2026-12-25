@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "RBF Suivi – Chœur Rose Badock Farr",
-  "short_name": "RBF Suivi",
-  "description": "Présences, amendes, cotisations et caisse du Chœur Rose Badock Farr.",
+  "name": "Chœur Rose Badock Farr",
+  "short_name": "Rose Badock",
+  "description": "Présences, amendes, cotisations et caisse du chœur.",
   "lang": "fr",
   "dir": "ltr",
   "start_url": "./?source=app",
@@ -13,9 +13,9 @@
   "theme_color": "#5e1636",
   "categories": ["productivity", "utilities"],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/logo-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/logo-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/logo-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/logo-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>RBF Suivi</title>
+<title>Chœur Rose Badock Farr</title>
 <meta name="description" content="Suivi des présences, amendes et cotisations du Chœur Rose Badock Farr.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#5e1636">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/logo-32.png">
+<link rel="apple-touch-icon" href="icons/logo-apple.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="RBF Suivi">
+<meta name="apple-mobile-web-app-title" content="Rose Badock">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
   :root{--ink:#2a0818;--accent:#9c1f57;--paper:#fbf7f9}
@@ -42,12 +42,12 @@
 </style>
 </head>
 <body>
-<div id="splash"><img src="icons/icon-192.png" alt=""><p id="splash-msg">Chargement de RBF Suivi…</p>
-  <div id="offline"><b>Pas de connexion internet.</b><br>RBF Suivi a besoin d'internet pour afficher les données à jour.<br><button class="btn pri" type="button" onclick="location.reload()">Réessayer</button></div></div>
-<iframe id="app" title="RBF Suivi" allow="clipboard-write"></iframe>
+<div id="splash"><img src="icons/logo-192.png" alt=""><p id="splash-msg">Chœur Rose Badock Farr</p>
+  <div id="offline"><b>Pas de connexion internet.</b><br>L'application a besoin d'internet pour afficher les données à jour.<br><button class="btn pri" type="button" onclick="location.reload()">Réessayer</button></div></div>
+<iframe id="app" title="Chœur Rose Badock Farr" allow="clipboard-write"></iframe>
 
-<div id="bar" role="dialog" aria-label="Installer l'application"><img src="icons/icon-192.png" alt="">
-  <div><b>Installer RBF Suivi</b>Une icône sur votre écran d'accueil, en plein écran.</div>
+<div id="bar" role="dialog" aria-label="Installer l'application"><img src="icons/logo-192.png" alt="">
+  <div><b>Installer l'application du chœur</b>Une icône sur votre écran d'accueil, en plein écran.</div>
   <button class="btn pri" type="button" id="bar-ok">Installer</button><button class="btn ghost" type="button" id="bar-no" aria-label="Plus tard">✕</button></div>
 
 <div id="sheet"><section role="dialog" aria-modal="true" aria-labelledby="sheet-h">
@@ -62,7 +62,7 @@
 
 <script>
 "use strict";
-/* Adresse de l'application Google Apps Script (déploiement « RBF Suivi »). */
+/* Adresse de l'application Google Apps Script (Chœur Rose Badock Farr). */
 var EXEC_URL = "https://script.google.com/macros/s/AKfycbxVbRwCDheVlVKwv2LwGOWAI4E1kUpvxuE6y1_5YohodhNLX1EJIfg6HIs9MxlAwPsC/exec";
 var app = document.getElementById("app"), splash = document.getElementById("splash"), bar = document.getElementById("bar"), sheet = document.getElementById("sheet");
 var ua = navigator.userAgent || "";
@@ -100,7 +100,7 @@ document.getElementById("sheet-ok").onclick = function(){ sheet.classList.remove
 sheet.addEventListener("click", function(e){ if(e.target === sheet) sheet.classList.remove("on"); });
 if(IOS) setTimeout(showBar, 8000);
 
-/* Échanges avec l'application (bouton « Installer l'application » dans RBF Suivi) */
+/* Échanges avec l'application (bouton « Installer l'application » dans l'application) */
 window.addEventListener("message", function(e){
   if(!fromApp(e) || !e.data || typeof e.data !== "object") return;
   if(e.data.rbf === "hello"){ appWin = e.source; tell(); app.classList.add("on"); splash.classList.add("gone"); }
