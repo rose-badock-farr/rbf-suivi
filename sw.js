@@ -1,9 +1,10 @@
 /* Chœur Rose Badock Farr : service worker de la page d'installation.
    Il garde en mémoire la page et les icônes pour un démarrage rapide (et un message clair hors connexion).
    Les données restent toujours celles du serveur Google : rien n'est mis en cache côté application. */
-const CACHE = "rbf-suivi-v5";
-const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/logo-192.png", "./icons/logo-512.png", "./icons/logo-apple.png", "./icons/logo-32.png"];
-self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+const CACHE = "rbf-suivi-v6";
+// « reload » : ignore la mémoire du navigateur, sinon une ancienne icône pourrait être gardée. Une icône modifiée doit aussi changer de nom.
+const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/croix-192.png", "./icons/croix-512.png", "./icons/croix-apple.png", "./icons/croix-32.png"];
+self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   const req = e.request; if (req.method !== "GET") return;
