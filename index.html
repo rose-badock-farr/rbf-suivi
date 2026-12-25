@@ -27,6 +27,8 @@
   .btn{font:600 15px/1 inherit;font-family:inherit;border:0;border-radius:999px;padding:12px 18px;min-height:44px;cursor:pointer}
   .pri{background:var(--accent);color:#fff}
   .ghost{background:transparent;color:var(--ink)}
+  #slow{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:4;display:none;align-items:center;justify-content:center;gap:12px;font-size:14px;color:#2a0818;background:#fff;border-radius:18px;padding:10px 14px;box-shadow:0 8px 30px rgba(42,8,24,.22)}
+  #slow.on{display:flex}
   #bar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:5;display:none;align-items:center;gap:12px;background:#fff;border-radius:18px;padding:12px 12px 12px 14px;box-shadow:0 12px 40px rgba(42,8,24,.28)}
   #bar.on{display:flex}
   #bar img{width:44px;height:44px;border-radius:11px;flex:none}
@@ -45,6 +47,8 @@
 <div id="splash"><img src="icons/logo-192.png" alt=""><p id="splash-msg">Chœur Rose Badock Farr</p>
   <div id="offline"><b>Pas de connexion internet.</b><br>L'application a besoin d'internet pour afficher les données à jour.<br><button class="btn pri" type="button" onclick="location.reload()">Réessayer</button></div></div>
 <iframe id="app" title="Chœur Rose Badock Farr" allow="clipboard-write"></iframe>
+
+<div id="slow" role="status">C'est plus long que d'habitude. <button class="btn pri" type="button" onclick="location.reload()">Réessayer</button></div>
 
 <div id="bar" role="dialog" aria-label="Installer l'application"><img src="icons/logo-192.png" alt="">
   <div><b>Installer l'application du chœur</b>Une icône sur votre écran d'accueil, en plein écran.</div>
@@ -79,8 +83,8 @@ function fromApp(e){ try{ var h = new URL(e.origin).hostname; return h === "scri
 if(!navigator.onLine){ document.getElementById("offline").style.display = "block"; document.getElementById("splash-msg").style.display = "none"; }
 else {
   app.src = EXEC_URL + "?app=1";
-  app.addEventListener("load", function(){ setTimeout(function(){ app.classList.add("on"); splash.classList.add("gone"); }, 400); });
-  setTimeout(function(){ app.classList.add("on"); splash.classList.add("gone"); }, 9000);
+  /* Le logo reste affiché jusqu'à ce que l'application réponde (« hello »). Sans réponse : on la montre quand même, avec un bouton « Réessayer ». */
+  setTimeout(function(){ if(!appWin){ app.classList.add("on"); document.getElementById("slow").classList.add("on"); } }, 12000);
 }
 window.addEventListener("online", function(){ if(!app.src) location.reload(); });
 
@@ -103,7 +107,7 @@ if(IOS) setTimeout(showBar, 8000);
 /* Échanges avec l'application (bouton « Installer l'application » dans l'application) */
 window.addEventListener("message", function(e){
   if(!fromApp(e) || !e.data || typeof e.data !== "object") return;
-  if(e.data.rbf === "hello"){ appWin = e.source; tell(); app.classList.add("on"); splash.classList.add("gone"); }
+  if(e.data.rbf === "hello"){ appWin = e.source; tell(); app.classList.add("on"); splash.classList.add("gone"); document.getElementById("slow").classList.remove("on"); }
   else if(e.data.rbf === "install"){ appWin = e.source; bar.classList.remove("on"); install().then(function(c){ if(c && c.outcome === "unavailable" && appWin) appWin.postMessage({ rbf:"install-result", outcome:"unavailable" }, "*"); }); }
 });
 
