@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="page-version" content="4">
 <title>Chœur Rose Badock Farr</title>
 <meta name="description" content="Suivi des présences, amendes et cotisations du Chœur Rose Badock Farr.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -80,13 +81,29 @@ function tell(){ if(appWin){ try{ appWin.postMessage(state(), "*"); }catch(e){} 
 function fromApp(e){ try{ var h = new URL(e.origin).hostname; return h === "script.google.com" || /\.googleusercontent\.com$/.test(h); }catch(x){ return false; } }
 
 /* Ouverture de l'application */
-if(!navigator.onLine){ document.getElementById("offline").style.display = "block"; document.getElementById("splash-msg").style.display = "none"; }
-else {
-  app.src = EXEC_URL + "?app=1";
+var lastReload = 0;
+function openApp(){
+  app.src = EXEC_URL + "?app=1&t=" + Date.now();
   /* Le logo reste affiché jusqu'à ce que l'application réponde (« hello »). Sans réponse : on la montre quand même, avec un bouton « Réessayer ». */
   setTimeout(function(){ if(!appWin){ app.classList.add("on"); document.getElementById("slow").classList.add("on"); } }, 12000);
 }
+if(!navigator.onLine){ document.getElementById("offline").style.display = "block"; document.getElementById("splash-msg").style.display = "none"; }
+else {
+  openApp();
+}
 window.addEventListener("online", function(){ if(!app.src) location.reload(); });
+
+/* Mise à jour de cette page : au retour au premier plan, on compare sa version à celle en ligne.
+   L'application décide du moment (jamais pendant une saisie), puis renvoie « reload ». */
+var PAGE_VERSION = document.querySelector('meta[name="page-version"]').content, lastCheck = Date.now();
+function checkPage(){
+  if(document.hidden || !navigator.onLine || Date.now() - lastCheck < 60000) return; lastCheck = Date.now();
+  fetch("index.html?v=" + lastCheck, { cache:"no-store" }).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){
+    var m = /name="page-version" content="(\d+)"/.exec(t); if(!m || m[1] === PAGE_VERSION) return;
+    if(appWin) appWin.postMessage({ rbf:"update" }, "*"); else location.reload();
+  }).catch(function(){});
+}
+document.addEventListener("visibilitychange", checkPage); setInterval(checkPage, 15 * 60000);
 
 /* Installation */
 function dismissed(){ try{ return Date.now() - Number(localStorage.getItem("rbf-install-later") || 0) < 7 * 864e5; }catch(e){ return false; } }
@@ -108,10 +125,14 @@ if(IOS) setTimeout(showBar, 8000);
 window.addEventListener("message", function(e){
   if(!fromApp(e) || !e.data || typeof e.data !== "object") return;
   if(e.data.rbf === "hello"){ appWin = e.source; tell(); app.classList.add("on"); splash.classList.add("gone"); document.getElementById("slow").classList.remove("on"); }
+  else if(e.data.rbf === "reload"){ /* nouvelle version de l'application : rechargement (une fois par minute au plus) */
+    if(Date.now() - lastReload < 60000 && lastReload) return; lastReload = Date.now();
+    if(e.data.full){ location.reload(); return; }
+    appWin = null; app.classList.remove("on"); splash.classList.remove("gone"); openApp(); }
   else if(e.data.rbf === "install"){ appWin = e.source; bar.classList.remove("on"); install().then(function(c){ if(c && c.outcome === "unavailable" && appWin) appWin.postMessage({ rbf:"install-result", outcome:"unavailable" }, "*"); }); }
 });
 
-if("serviceWorker" in navigator) window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
+if("serviceWorker" in navigator) window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js", { updateViaCache:"none" }).catch(function(){}); });
 </script>
 </body>
 </html>
