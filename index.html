@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RBF Suivi</title>
+<meta name="description" content="Suivi des présences, amendes et cotisations du Chœur Rose Badock Farr.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#5e1636">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="RBF Suivi">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+  :root{--ink:#2a0818;--accent:#9c1f57;--paper:#fbf7f9}
+  html,body{margin:0;height:100%;background:var(--paper);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink)}
+  #app{position:fixed;top:env(safe-area-inset-top,0);left:0;right:0;bottom:0;width:100%;height:calc(100% - env(safe-area-inset-top,0px));border:0;background:transparent;opacity:0;transition:opacity .25s}
+  #app.on{opacity:1}
+  #splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:var(--paper)}
+  #splash img{width:96px;height:96px;border-radius:22px;box-shadow:0 10px 30px rgba(94,22,54,.25)}
+  #splash p{margin:0;font-size:15px;color:#6b4a5a}
+  #splash.gone{display:none}
+  #offline{display:none;max-width:320px;text-align:center;font-size:15px;line-height:1.45}
+  #offline button{margin-top:12px}
+  .btn{font:600 15px/1 inherit;font-family:inherit;border:0;border-radius:999px;padding:12px 18px;min-height:44px;cursor:pointer}
+  .pri{background:var(--accent);color:#fff}
+  .ghost{background:transparent;color:var(--ink)}
+  #bar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:5;display:none;align-items:center;gap:12px;background:#fff;border-radius:18px;padding:12px 12px 12px 14px;box-shadow:0 12px 40px rgba(42,8,24,.28)}
+  #bar.on{display:flex}
+  #bar img{width:44px;height:44px;border-radius:11px;flex:none}
+  #bar div{flex:1;min-width:0;font-size:14px;line-height:1.3}
+  #bar b{display:block;font-size:15px}
+  #sheet{position:fixed;inset:0;z-index:6;display:none;align-items:flex-end;justify-content:center;background:rgba(42,8,24,.45)}
+  #sheet.on{display:flex}
+  #sheet section{background:#fff;width:100%;max-width:480px;border-radius:22px 22px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
+  #sheet h2{margin:0 0 12px;font-size:19px}
+  #sheet ol{margin:0 0 16px;padding-left:22px;font-size:15px;line-height:1.55}
+  #sheet .ico{display:inline-block;vertical-align:-4px;width:20px;height:20px}
+  @media (prefers-color-scheme:dark){:root{--paper:#1c0812}#splash p{color:#e6c9d6}}
+</style>
+</head>
+<body>
+<div id="splash"><img src="icons/icon-192.png" alt=""><p id="splash-msg">Chargement de RBF Suivi…</p>
+  <div id="offline"><b>Pas de connexion internet.</b><br>RBF Suivi a besoin d'internet pour afficher les données à jour.<br><button class="btn pri" type="button" onclick="location.reload()">Réessayer</button></div></div>
+<iframe id="app" title="RBF Suivi" allow="clipboard-write"></iframe>
+
+<div id="bar" role="dialog" aria-label="Installer l'application"><img src="icons/icon-192.png" alt="">
+  <div><b>Installer RBF Suivi</b>Une icône sur votre écran d'accueil, en plein écran.</div>
+  <button class="btn pri" type="button" id="bar-ok">Installer</button><button class="btn ghost" type="button" id="bar-no" aria-label="Plus tard">✕</button></div>
+
+<div id="sheet"><section role="dialog" aria-modal="true" aria-labelledby="sheet-h">
+  <h2 id="sheet-h">Installer sur iPhone ou iPad</h2>
+  <ol>
+    <li>Ouvrez cette page dans <b>Safari</b>.</li>
+    <li>Touchez le bouton <b>Partager</b> <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#1a73e8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg> en bas de l'écran.</li>
+    <li>Choisissez <b>« Sur l'écran d'accueil »</b>, puis <b>« Ajouter »</b>.</li>
+  </ol>
+  <button class="btn pri" type="button" id="sheet-ok" style="width:100%">J'ai compris</button>
+</section></div>
+
+<script>
+"use strict";
+/* Adresse de l'application Google Apps Script (déploiement « RBF Suivi »). */
+var EXEC_URL = "https://script.google.com/macros/s/AKfycbxVbRwCDheVlVKwv2LwGOWAI4E1kUpvxuE6y1_5YohodhNLX1EJIfg6HIs9MxlAwPsC/exec";
+var app = document.getElementById("app"), splash = document.getElementById("splash"), bar = document.getElementById("bar"), sheet = document.getElementById("sheet");
+var ua = navigator.userAgent || "";
+var IOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+var ANDROID = /Android/i.test(ua);
+var standalone = function(){ return (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; };
+var deferred = null, installed = false, appWin = null;
+
+function state(){ return { rbf:"state", standalone: standalone(), canPrompt: !!deferred, installed: installed, platform: IOS ? "ios" : ANDROID ? "android" : "pc" }; }
+function tell(){ if(appWin){ try{ appWin.postMessage(state(), "*"); }catch(e){} } }
+function fromApp(e){ try{ var h = new URL(e.origin).hostname; return h === "script.google.com" || /\.googleusercontent\.com$/.test(h); }catch(x){ return false; } }
+
+/* Ouverture de l'application */
+if(!navigator.onLine){ document.getElementById("offline").style.display = "block"; document.getElementById("splash-msg").style.display = "none"; }
+else {
+  app.src = EXEC_URL + "?app=1";
+  app.addEventListener("load", function(){ setTimeout(function(){ app.classList.add("on"); splash.classList.add("gone"); }, 400); });
+  setTimeout(function(){ app.classList.add("on"); splash.classList.add("gone"); }, 9000);
+}
+window.addEventListener("online", function(){ if(!app.src) location.reload(); });
+
+/* Installation */
+function dismissed(){ try{ return Date.now() - Number(localStorage.getItem("rbf-install-later") || 0) < 7 * 864e5; }catch(e){ return false; } }
+function showBar(){ if(standalone() || installed || dismissed()) return; if(deferred || IOS) bar.classList.add("on"); }
+function install(){
+  if(deferred){ var d = deferred; deferred = null; d.prompt(); return d.userChoice.then(function(c){ bar.classList.remove("on"); if(appWin) appWin.postMessage({ rbf:"install-result", outcome: c && c.outcome }, "*"); tell(); return c; }); }
+  if(IOS){ sheet.classList.add("on"); return Promise.resolve({ outcome:"ios" }); }
+  return Promise.resolve({ outcome:"unavailable" });
+}
+window.addEventListener("beforeinstallprompt", function(e){ e.preventDefault(); deferred = e; tell(); setTimeout(showBar, 6000); });
+window.addEventListener("appinstalled", function(){ installed = true; deferred = null; bar.classList.remove("on"); tell(); });
+document.getElementById("bar-ok").onclick = function(){ install(); };
+document.getElementById("bar-no").onclick = function(){ bar.classList.remove("on"); try{ localStorage.setItem("rbf-install-later", String(Date.now())); }catch(e){} };
+document.getElementById("sheet-ok").onclick = function(){ sheet.classList.remove("on"); };
+sheet.addEventListener("click", function(e){ if(e.target === sheet) sheet.classList.remove("on"); });
+if(IOS) setTimeout(showBar, 8000);
+
+/* Échanges avec l'application (bouton « Installer l'application » dans RBF Suivi) */
+window.addEventListener("message", function(e){
+  if(!fromApp(e) || !e.data || typeof e.data !== "object") return;
+  if(e.data.rbf === "hello"){ appWin = e.source; tell(); app.classList.add("on"); splash.classList.add("gone"); }
+  else if(e.data.rbf === "install"){ appWin = e.source; bar.classList.remove("on"); install().then(function(c){ if(c && c.outcome === "unavailable" && appWin) appWin.postMessage({ rbf:"install-result", outcome:"unavailable" }, "*"); }); }
+});
+
+if("serviceWorker" in navigator) window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
+</script>
+</body>
+</html>
