@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="page-version" content="9">
+<meta name="page-version" content="10">
 <title>Chœur Rose Badock Farr</title>
 <meta name="description" content="Suivi des présences, amendes et cotisations du Chœur Rose Badock Farr.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -36,10 +36,11 @@
   #bar img{width:44px;height:44px;border-radius:11px;flex:none}
   #bar div{flex:1;min-width:0;font-size:14px;line-height:1.3}
   #bar b{display:block;font-size:15px}
-  #sheet{position:fixed;inset:0;z-index:6;display:none;align-items:flex-end;justify-content:center;background:rgba(42,8,24,.45)}
-  #sheet.on{display:flex}
-  #sheet section{background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);width:100%;max-width:480px;border-radius:32px 32px 0 0;box-shadow:inset 0 1px 0 #fff;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
-  #sheet h2{margin:0 0 12px;font-size:19px}
+  #sheet,.sheet{position:fixed;inset:0;z-index:6;display:none;align-items:flex-end;justify-content:center;background:rgba(42,8,24,.45)}
+  #sheet.on,.sheet.on{display:flex}
+  #sheet section,.sheet section{background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);width:100%;max-width:480px;border-radius:32px 32px 0 0;box-shadow:inset 0 1px 0 #fff;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
+  #sheet h2,.sheet h2{margin:0 0 12px;font-size:19px}
+  .sheet p{margin:0 0 12px;font-size:15px;line-height:1.5}
   #sheet ol{margin:0 0 16px;padding-left:22px;font-size:15px;line-height:1.55}
   #sheet .ico{display:inline-block;vertical-align:-4px;width:20px;height:20px}
   @media (prefers-color-scheme:dark){:root{--paper:#2c1024}#splash p{color:#e6c9d6}}
@@ -66,6 +67,14 @@
   <button class="btn pri" type="button" id="sheet-ok" style="width:100%">J'ai compris</button>
 </section></div>
 
+<div id="psheet" class="sheet"><section role="dialog" aria-modal="true" aria-labelledby="psheet-h">
+  <h2 id="psheet-h">Recevoir les rappels du chœur</h2>
+  <p>Un message la veille des séances, et un rappel si votre cotisation n'est pas à jour. Aucun nom ni montant n'est affiché.</p>
+  <p>Votre téléphone va vous demander l'autorisation : touchez <b>Autoriser</b>.</p>
+  <button class="btn pri" type="button" id="psheet-ok" style="width:100%">Activer les notifications</button>
+  <button class="btn ghost" type="button" id="psheet-no" style="width:100%;margin-top:8px">Pas maintenant</button>
+</section></div>
+
 <script>
 "use strict";
 /* Adresse de l'application Google Apps Script (Chœur Rose Badock Farr). */
@@ -77,7 +86,29 @@ var ANDROID = /Android/i.test(ua);
 var standalone = function(){ return (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; };
 var deferred = null, installed = false, appWin = null;
 
-function state(){ return { rbf:"state", standalone: standalone(), canPrompt: !!deferred, installed: installed, platform: IOS ? "ios" : ANDROID ? "android" : "pc" }; }
+function state(){ return { rbf:"state", standalone: standalone(), canPrompt: !!deferred, installed: installed, platform: IOS ? "ios" : ANDROID ? "android" : "pc", push: PUSH }; }
+
+/* Notifications. L'abonnement appartient à cette page (c'est elle qui a le service worker) ; l'application l'enregistre pour le compte connecté. */
+var PUSH_OK = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window, pushKey = "", psheet = document.getElementById("psheet");
+var PUSH = { supported: PUSH_OK, permission: PUSH_OK ? Notification.permission : "", sub: null };
+function subJson(s){ if(!s) return null; var j = s.toJSON(); return { endpoint: j.endpoint, p256dh: j.keys.p256dh.replace(/=+$/, ""), auth: j.keys.auth.replace(/=+$/, "") }; }
+function keyBytes(k){ k = k.replace(/-/g, "+").replace(/_/g, "/"); while(k.length % 4) k += "="; return Uint8Array.from(atob(k), function(c){ return c.charCodeAt(0); }); }
+function sameKey(s, k){ try{ var a = new Uint8Array(s.options.applicationServerKey), b = keyBytes(k); return a.length === b.length && a.every(function(v, i){ return v === b[i]; }); }catch(e){ return true; } }
+function pushRead(){ if(!PUSH_OK) return Promise.resolve(); PUSH.permission = Notification.permission;
+  return navigator.serviceWorker.getRegistration().then(function(r){ return r ? r.pushManager.getSubscription() : null; }).then(function(s){ PUSH.sub = PUSH.permission === "granted" ? subJson(s) : null; tell(); }).catch(function(){}); }
+function pushReply(o){ o.rbf = "push-result"; o.push = PUSH; if(appWin) appWin.postMessage(o, "*"); }
+function pushOn(){ /* appelée par un vrai appui dans cette page : les téléphones l'exigent */
+  psheet.classList.remove("on");
+  Promise.resolve(Notification.requestPermission()).then(function(p){ PUSH.permission = p;
+    if(p !== "granted"){ pushReply({ ok:false, why: p === "denied" ? "denied" : "dismissed" }); return; }
+    return navigator.serviceWorker.ready.then(function(r){
+      return r.pushManager.getSubscription().then(function(s){ return s && !sameKey(s, pushKey) ? s.unsubscribe().then(function(){ return null; }) : s; })
+        .then(function(s){ return s || r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(pushKey) }); });
+    }).then(function(s){ PUSH.sub = subJson(s); pushReply({ ok:true }); });
+  }).catch(function(e){ console.warn(e); pushReply({ ok:false, why:"error" }); });
+}
+document.getElementById("psheet-ok").onclick = pushOn;
+document.getElementById("psheet-no").onclick = function(){ psheet.classList.remove("on"); pushReply({ ok:false, why:"dismissed" }); };
 function tell(){ if(appWin){ try{ appWin.postMessage(state(), "*"); }catch(e){} } }
 function fromApp(e){ try{ var h = new URL(e.origin).hostname; return h === "script.google.com" || /\.googleusercontent\.com$/.test(h); }catch(x){ return false; } }
 
@@ -125,11 +156,14 @@ if(IOS) setTimeout(showBar, 8000);
 /* Échanges avec l'application (bouton « Installer l'application » dans l'application) */
 window.addEventListener("message", function(e){
   if(!fromApp(e) || !e.data || typeof e.data !== "object") return;
-  if(e.data.rbf === "hello"){ appWin = e.source; tell(); app.classList.add("on"); splash.classList.add("gone"); document.getElementById("slow").classList.remove("on"); }
+  if(e.data.rbf === "hello"){ appWin = e.source; tell(); pushRead(); app.classList.add("on"); splash.classList.add("gone"); document.getElementById("slow").classList.remove("on"); }
   else if(e.data.rbf === "reload"){ /* nouvelle version de l'application : rechargement (une fois par minute au plus) */
     if(Date.now() - lastReload < 60000 && lastReload) return; lastReload = Date.now();
     if(e.data.full){ location.reload(); return; }
     appWin = null; app.classList.remove("on"); splash.classList.remove("gone"); openApp(); }
+  else if(e.data.rbf === "push-on" && PUSH_OK && /^[A-Za-z0-9_-]{87}$/.test(e.data.key || "")){ appWin = e.source; pushKey = e.data.key;
+    if(Notification.permission === "granted") pushOn(); else { psheet.classList.add("on"); document.getElementById("psheet-ok").focus(); } }
+  else if(e.data.rbf === "push-off" && PUSH_OK){ appWin = e.source; navigator.serviceWorker.getRegistration().then(function(r){ return r && r.pushManager.getSubscription(); }).then(function(s){ return s && s.unsubscribe(); }).catch(function(){}).then(pushRead); }
   else if(e.data.rbf === "install"){ appWin = e.source; bar.classList.remove("on"); install().then(function(c){ if(c && c.outcome === "unavailable" && appWin) appWin.postMessage({ rbf:"install-result", outcome:"unavailable" }, "*"); }); }
 });
 
